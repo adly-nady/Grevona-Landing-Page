@@ -29,18 +29,41 @@ interface Endpoint {
 }
 
 interface Section {
-  id: string;
+  name: string; // Using name instead of id
   endpoints: Endpoint[];
 }
 
 const APIDocumentationSection: React.FC = () => {
+  const [apiSections, setApiSections] = useState<Section[]>([]);
   const [activeTab, setActiveTab] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [expandedSections, setExpandedSections] = useState<{ [key: string]: boolean }>({});
   const sectionRef = useRef<HTMLDivElement>(null);
 
+  // Fetch API documentation data
+  useEffect(() => {
+    const fetchApiDocs = async () => {
+      try {
+        const response = await fetch('http://127.0.0.1:8000/api/docs');
+        const data = await response.json();
+        console.log('API Response:', JSON.stringify(data, null, 2));
+        // Use name directly from the API response
+        const sections = data.map((section: any) => ({
+          name: section.name, // Use name from the API
+          endpoints: section.endpoints,
+        }));
+        setApiSections(sections);
+        console.log('Set apiSections:', sections);
+      } catch (error) {
+        console.error('Error fetching API documentation:', error);
+      }
+    };
+    fetchApiDocs();
+  }, []);
+
   // Debounced search handler
   const handleSearchInput = debounce((value: string) => {
+    console.log('Search Term:', value.toLowerCase());
     setSearchTerm(value.toLowerCase());
   }, 300);
 
@@ -77,9 +100,12 @@ const APIDocumentationSection: React.FC = () => {
     });
   };
 
-  // Filter endpoints based on search term
+  // Filter endpoints based on search term (temporarily bypassed)
   const filterSections = (endpoint: string): boolean => {
-    return endpoint.toLowerCase().includes(searchTerm);
+    const result = true; // Bypassing filter for now
+    // const result = endpoint.toLowerCase().includes(searchTerm);
+    console.log(`Filtering ${endpoint} with searchTerm "${searchTerm}": ${result}`);
+    return result;
   };
 
   // Parameters Table Component
@@ -209,222 +235,13 @@ const APIDocumentationSection: React.FC = () => {
     </motion.div>
   );
 
-  // API Sections Data (Updated for Milling Industry)
-  const apiSections: Section[] = [
-    {
-      id: 'all',
-      endpoints: [
-        {
-          method: 'GET',
-          path: '/api/milling/users',
-          description: 'Retrieves a list of users managing milling operations (e.g., mill operators, admins).',
-          parameters: [
-            { name: 'page', type: 'integer', required: false, description: 'Page number for pagination' },
-            { name: 'limit', type: 'integer', required: false, description: 'Number of users per page' },
-            { name: 'role', type: 'string', required: false, description: 'Filter by role (e.g., operator, admin)' },
-          ],
-          headers: [
-            { name: 'Authorization', value: `Bearer {token}`, required: true },
-          ],
-          response: {
-            status: '200 OK',
-            body: `[
-              {
-                "id": 1,
-                "name": "John Doe",
-                "email": "john@milling.com",
-                "role": "operator",
-                "created_at": "2025-01-01T12:00:00Z"
-              },
-              {
-                "id": 2,
-                "name": "Jane Smith",
-                "email": "jane@milling.com",
-                "role": "admin",
-                "created_at": "2025-01-02T12:00:00Z"
-              }
-            ]`,
-          },
-          errorResponse: {
-            status: '401 Unauthorized',
-            body: `{
-              "error": "Invalid token"
-            }`,
-          },
-        },
-      ],
-    },
-    {
-      id: 'inventory',
-      endpoints: [
-        {
-          method: 'GET',
-          path: '/api/milling/inventory',
-          description: 'Fetches inventory details for raw materials (e.g., wheat, corn) and finished products (e.g., flour).',
-          parameters: [
-            { name: 'type', type: 'string', required: false, description: 'Filter by type (raw, finished)' },
-            { name: 'limit', type: 'integer', required: false, description: 'Number of items per page' },
-          ],
-          headers: [
-            { name: 'Authorization', value: `Bearer {token}`, required: true },
-          ],
-          response: {
-            status: '200 OK',
-            body: `[
-              {
-                "id": 1,
-                "name": "Wheat",
-                "type": "raw",
-                "quantity": 5000,
-                "unit": "kg"
-              },
-              {
-                "id": 2,
-                "name": "Whole Wheat Flour",
-                "type": "finished",
-                "quantity": 2000,
-                "unit": "kg"
-              }
-            ]`,
-          },
-          errorResponse: {
-            status: '403 Forbidden',
-            body: `{
-              "error": "Access denied"
-            }`,
-          },
-        },
-      ],
-    },
-    {
-      id: 'production',
-      endpoints: [
-        {
-          method: 'POST',
-          path: '/api/milling/production',
-          description: 'Initiates a milling production batch, converting raw materials to finished products.',
-          parameters: [
-            { name: 'batch_id', type: 'string', required: true, description: 'Unique batch identifier' },
-            { name: 'material_id', type: 'integer', required: true, description: 'ID of raw material' },
-            { name: 'quantity', type: 'integer', required: true, description: 'Quantity to process (kg)' },
-          ],
-          headers: [
-            { name: 'Authorization', value: `Bearer {token}`, required: true },
-            { name: 'Content-Type', value: 'application/json', required: true },
-          ],
-          requestBody: `{
-            "batch_id": "BATCH2025-001",
-            "material_id": 1,
-            "quantity": 1000
-          }`,
-          response: {
-            status: '201 Created',
-            body: `{
-              "batch_id": "BATCH2025-001",
-              "status": "initiated",
-              "output_product": "Whole Wheat Flour",
-              "output_quantity": 950
-            }`,
-          },
-          errorResponse: {
-            status: '400 Bad Request',
-            body: `{
-              "error": "Invalid material ID"
-            }`,
-          },
-        },
-      ],
-    },
-    {
-      id: 'authentication',
-      endpoints: [
-        {
-          method: 'POST',
-          path: '/api/auth/login',
-          description: 'Authenticates a user and returns a JWT token for milling ERP access.',
-          parameters: [
-            { name: 'email', type: 'string', required: true, description: "User's email address" },
-            { name: 'password', type: 'string', required: true, description: "User's password" },
-          ],
-          headers: [
-            { name: 'Content-Type', value: 'application/json', required: true },
-          ],
-          requestBody: `{
-            "email": "user@milling.com",
-            "password": "securepassword"
-          }`,
-          response: {
-            status: '200 OK',
-            body: `{
-              "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-              "user": {
-                "id": 1,
-                "email": "user@milling.com",
-                "role": "admin"
-              }
-            }`,
-          },
-          errorResponse: {
-            status: '401 Unauthorized',
-            body: `{
-              "error": "Invalid credentials"
-            }`,
-          },
-        },
-      ],
-    },
-    {
-      id: 'orders',
-      endpoints: [
-        {
-          method: 'GET',
-          path: '/api/milling/orders',
-          description: 'Retrieves a list of customer orders for milled products.',
-          parameters: [
-            { name: 'status', type: 'string', required: false, description: 'Filter by status (e.g., pending, shipped)' },
-            { name: 'customer_id', type: 'integer', required: false, description: 'Filter by customer ID' },
-          ],
-          headers: [
-            { name: 'Authorization', value: `Bearer {token}`, required: true },
-          ],
-          response: {
-            status: '200 OK',
-            body: `[
-              {
-                "id": 1,
-                "customer_id": 101,
-                "status": "pending",
-                "total": 1500.00,
-                "created_at": "2025-01-01T12:00:00Z"
-              },
-              {
-                "id": 2,
-                "customer_id": 102,
-                "status": "shipped",
-                "total": 800.00,
-                "created_at": "2025-01-02T12:00:00Z"
-              }
-            ]`,
-          },
-          errorResponse: {
-            status: '403 Forbidden',
-            body: `{
-              "error": "Access denied"
-            }`,
-          },
-        },
-      ],
-    },
-  ];
-
   return (
     <section
       id="api"
-      className="py-20 relative z-10 bg-transparent" // No background
+      className="py-20 relative z-10 bg-transparent"
       ref={sectionRef}
     >
       <div className="container mx-auto px-4">
-        {/* Introduction */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -440,7 +257,6 @@ const APIDocumentationSection: React.FC = () => {
           </p>
         </motion.div>
 
-        {/* Getting Started */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -465,7 +281,6 @@ const APIDocumentationSection: React.FC = () => {
           </ul>
         </motion.div>
 
-        {/* Search Bar */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -500,136 +315,166 @@ const APIDocumentationSection: React.FC = () => {
           </button>
         </motion.div>
 
-        {/* Navigation Tabs */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.6 }}
           className="flex flex-wrap gap-2 mb-8 backdrop-blur-md bg-[rgba(30,30,50,0.8)] p-4 rounded-xl border border-gray-600 shadow-xl"
         >
-          {['all', 'inventory', 'production', 'authentication', 'orders'].map((tab) => (
+          <button
+            className={`px-4 py-2 rounded-full font-medium transition-all duration-300 ${
+              activeTab === 'all'
+                ? 'bg-space-nebula-pink text-white shadow-md'
+                : 'text-gray-200 hover:bg-[rgba(255,107,107,0.2)] hover:text-space-nebula-pink'
+            }`}
+            onClick={() => {
+              console.log('Setting activeTab to: all');
+              setActiveTab('all');
+            }}
+            aria-current={activeTab === 'all' ? 'true' : 'false'}
+          >
+            All
+          </button>
+          {apiSections.map((section) => (
             <button
-              key={tab}
+              key={section.name}
               className={`px-4 py-2 rounded-full font-medium transition-all duration-300 ${
-                activeTab === tab
+                activeTab === section.name
                   ? 'bg-space-nebula-pink text-white shadow-md'
                   : 'text-gray-200 hover:bg-[rgba(255,107,107,0.2)] hover:text-space-nebula-pink'
               }`}
-              onClick={() => setActiveTab(tab)}
-              aria-current={activeTab === tab ? 'true' : 'false'}
+              onClick={() => {
+                console.log('Setting activeTab to:', section.name);
+                setActiveTab(section.name);
+              }}
+              aria-current={activeTab === section.name ? 'true' : 'false'}
             >
-              {tab.charAt(0).toUpperCase() + tab.slice(1)}
+              {section.name}
             </button>
           ))}
         </motion.div>
 
-        {/* API Sections */}
         <AnimatePresence>
-          {apiSections.map((section) => (
-            <motion.section
-              key={section.id}
-              id={section.id}
-              initial={{ opacity: 0, height: 0 }}
-              animate={{
-                opacity: activeTab === section.id || activeTab === 'all' ? 1 : 0,
-                height: activeTab === section.id || activeTab === 'all' ? 'auto' : 0,
-              }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.3 }}
-              className={`tab-section ${activeTab === section.id || activeTab === 'all' ? 'block' : 'hidden'}`}
-            >
-              <h2 className="text-2xl font-semibold mb-6 text-space-light-purple">
-                {section.id.charAt(0).toUpperCase() + section.id.slice(1)}
-              </h2>
-              {section.endpoints.map((endpoint, index) => {
-                const endpointId = `${section.id}-${index}`;
-                const isExpanded = expandedSections[endpointId];
+          {apiSections.length > 0 ? (
+            apiSections.map((section) => {
+              console.log('Rendering section:', section.name, 'Active Tab:', activeTab);
+              return (
+                <motion.section
+                  key={section.name}
+                  id={section.name.toLowerCase()}
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{
+                    opacity: activeTab === section.name || activeTab === 'all' ? 1 : 0,
+                    height: activeTab === section.name || activeTab === 'all' ? 'auto' : 0,
+                  }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.3 }}
+                  className={`tab-section ${activeTab === section.name || activeTab === 'all' ? 'block' : 'hidden'}`}
+                >
+                  <h2 className="text-2xl font-semibold mb-6 text-space-light-purple">
+                    {section.name}
+                  </h2>
+                  {section.endpoints && section.endpoints.length > 0 ? (
+                    section.endpoints.map((endpoint, index) => {
+                      const endpointId = `${section.name}-${index}`;
+                      const isExpanded = expandedSections[endpointId];
 
-                return (
-                  <motion.div
-                    key={index}
-                    className={`mb-8 backdrop-blur-md bg-[rgba(30,30,50,0.8)] rounded-xl p-6 border border-gray-600 shadow-xl hover:shadow-2xl transition-shadow duration-300 ${
-                      filterSections(endpoint.path) ? '' : 'hidden'
-                    }`}
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.3, delay: index * 0.1 }}
-                  >
-                    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                      <div className="flex items-center flex-wrap gap-3">
-                        <span
-                          className={`px-3 py-1 rounded-lg text-sm font-medium backdrop-blur-md ${
-                            endpoint.method === 'GET'
-                              ? 'bg-green-500/20 text-green-400'
-                              : endpoint.method === 'POST'
-                              ? 'bg-blue-500/20 text-blue-400'
-                              : 'bg-yellow-500/20 text-yellow-400'
-                          }`}
-                        >
-                          {endpoint.method}
-                        </span>
-                        <div className="inline-flex items-center bg-[rgba(255,255,255,0.1)] backdrop-blur-md px-3 py-1 rounded-lg shadow-inner">
-                          <span className="font-mono text-space-nebula-pink">{endpoint.path}</span>
-                        </div>
-                      </div>
-                      <div className="flex space-x-2 mt-4 sm:mt-0">
-                        <button
-                          onClick={() => handleCopy(endpoint.path)}
-                          title="Copy endpoint"
-                          className="p-2 rounded-full hover:bg-[rgba(255,107,107,0.2)] transition-colors"
-                          aria-label="Copy endpoint URL"
-                        >
-                          <Copy className="h-5 w-5 text-gray-400 hover:text-space-nebula-pink" />
-                        </button>
-                        <button
-                          onClick={() => handleExpand(endpointId)}
-                          title={isExpanded ? 'Collapse' : 'Expand'}
-                          className="p-2 rounded-full hover:bg-[rgba(255,107,107,0.2)] transition-colors"
-                          aria-label={isExpanded ? 'Collapse details' : 'Expand details'}
-                        >
-                          <ChevronDown
-                            className={`h-5 w-5 text-gray-400 hover:text-space-nebula-pink transition-transform ${
-                              isExpanded ? 'rotate-180' : ''
-                            }`}
-                          />
-                        </button>
-                      </div>
-                    </div>
-                    <p className="text-gray-200 mt-2">{endpoint.description}</p>
-
-                    {/* Collapsible Details */}
-                    <AnimatePresence>
-                      {isExpanded && (
+                      return (
                         <motion.div
-                          initial={{ opacity: 0, height: 0 }}
-                          animate={{ opacity: 1, height: 'auto' }}
-                          exit={{ opacity: 0, height: 0 }}
-                          transition={{ duration: 0.3 }}
-                          className="mt-4 space-y-4"
+                          key={index}
+                          className={`mb-8 backdrop-blur-md bg-[rgba(30,30,50,0.8)] rounded-xl p-6 border border-gray-600 shadow-xl hover:shadow-2xl transition-shadow duration-300 ${
+                            filterSections(endpoint.path) ? '' : 'hidden'
+                          }`}
+                          initial={{ opacity: 0, y: 20 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ duration: 0.3, delay: index * 0.1 }}
                         >
-                          {endpoint.parameters && <ParametersTable parameters={endpoint.parameters} />}
-                          {endpoint.headers && <HeadersTable headers={endpoint.headers} />}
-                          {endpoint.requestBody && <RequestBody body={endpoint.requestBody} />}
-                          {endpoint.response && (
-                            <Response status={endpoint.response.status} body={endpoint.response.body} />
-                          )}
-                          {endpoint.errorResponse && (
-                            <ErrorResponse
-                              status={endpoint.errorResponse.status}
-                              body={endpoint.errorResponse.body}
-                            />
-                          )}
+                          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                            <div className="flex items-center flex-wrap gap-3">
+                              <span
+                                className={`px-3 py-1 rounded-lg text-sm font-medium backdrop-blur-md ${
+                                  endpoint.method === 'GET'
+                                    ? 'bg-green-500/20 text-green-400'
+                                    : endpoint.method === 'POST'
+                                    ? 'bg-blue-500/20 text-blue-400'
+                                    : 'bg-yellow-500/20 text-yellow-400'
+                                }`}
+                              >
+                                {endpoint.method}
+                              </span>
+                              <div className="inline-flex items-center bg-[rgba(255,255,255,0.1)] backdrop-blur-md px-3 py-1 rounded-lg shadow-inner">
+                                <span className="font-mono text-space-nebula-pink">{endpoint.path}</span>
+                              </div>
+                            </div>
+                            <div className="flex space-x-2 mt-4 sm:mt-0">
+                              <button
+                                onClick={() => handleCopy(endpoint.path)}
+                                title="Copy endpoint"
+                                className="p-2 rounded-full hover:bg-[rgba(255,107,107,0.2)] transition-colors"
+                                aria-label="Copy endpoint URL"
+                              >
+                                <Copy className="h-5 w-5 text-gray-400 hover:text-space-nebula-pink" />
+                              </button>
+                              <button
+                                onClick={() => handleExpand(endpointId)}
+                                title={isExpanded ? 'Collapse' : 'Expand'}
+                                className="p-2 rounded-full hover:bg-[rgba(255,107,107,0.2)] transition-colors"
+                                aria-label={isExpanded ? 'Collapse details' : 'Expand details'}
+                              >
+                                <ChevronDown
+                                  className={`h-5 w-5 text-gray-400 hover:text-space-nebula-pink transition-transform ${
+                                    isExpanded ? 'rotate-180' : ''
+                                  }`}
+                                />
+                              </button>
+                            </div>
+                          </div>
+                          <p className="text-gray-200 mt-2">{endpoint.description}</p>
+
+                          <AnimatePresence>
+                            {isExpanded && (
+                              <motion.div
+                                initial={{ opacity: 0, height: 0 }}
+                                animate={{ opacity: 1, height: 'auto' }}
+                                exit={{ opacity: 0, height: 0 }}
+                                transition={{ duration: 0.3 }}
+                                className="mt-4 space-y-4"
+                              >
+                                {endpoint.parameters && <ParametersTable parameters={endpoint.parameters} />}
+                                {endpoint.headers && <HeadersTable headers={endpoint.headers} />}
+                                {endpoint.requestBody && <RequestBody body={endpoint.requestBody} />}
+                                {endpoint.response && (
+                                  <Response status={endpoint.response.status} body={endpoint.response.body} />
+                                )}
+                                {endpoint.errorResponse && (
+                                  <ErrorResponse
+                                    status={endpoint.errorResponse.status}
+                                    body={endpoint.errorResponse.body}
+                                  />
+                                )}
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
                         </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </motion.div>
-                );
-              })}
-            </motion.section>
-          ))}
+                      );
+                    })
+                  ) : (
+                    <p className="text-gray-200">No endpoints available for this section.</p>
+                  )}
+                </motion.section>
+              );
+            })
+          ) : (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              className="text-center text-gray-200"
+            >
+              <p>No API documentation available.</p>
+            </motion.div>
+          )}
         </AnimatePresence>
 
-        {/* Best Practices */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -646,7 +491,6 @@ const APIDocumentationSection: React.FC = () => {
           </ul>
         </motion.div>
 
-        {/* Scroll Down Indicator */}
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
